@@ -39,7 +39,6 @@ with st.container(horizontal=True):
     )
     st.metric("Выручка за месяц", ui.money(revenue) if last else "нет данных",
               border=True)
-    st.metric("Артикулов с продажами", ui.num(len(sales)), border=True)
     st.metric("Просрочено заказов",
               ui.num(len(late)) if orders["snapshot"] else "не загружены",
               border=True)

@@ -33,7 +33,20 @@ def unique_columns(head: list) -> list:
     return out
 
 
-data = gsheets.fetch()
+@st.cache_data(ttl="10m", show_spinner=False)
+def load_sheets() -> dict:
+    """Прочитать таблицу один раз на 10 минут.
+
+    Без этого каждое открытие страницы заново тянуло все листы — 23 секунды
+    на скрипт Google. В облаке файловый кэш не переживает перезапуск, а этот
+    живёт, пока работает приложение.
+    """
+    return gsheets.fetch()
+
+
+with st.spinner("Читаю таблицу. Первый раз это занимает около полуминуты, "
+                "потом страница открывается сразу."):
+    data = load_sheets()
 
 if not data["ok"]:
     st.error(data["reason"])
