@@ -1,0 +1,15 @@
+# Секреты и данные не выкладываем
+secrets.json
+secrets.json.*.bak
+.streamlit/secrets.toml
+data/*.sqlite3
+data/*.sqlite3-wal
+data/*.sqlite3-shm
+data/*.json
+out/
+__pycache__/
+*.pyc
+_st.log
+_stocks.log
+*.log
+.venv/

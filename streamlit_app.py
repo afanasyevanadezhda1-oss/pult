@@ -1,0 +1,96 @@
+"""Пульт — приложение в браузере.
+
+Запуск:
+    cd D:\\Пульт
+    py -m streamlit run streamlit_app.py
+
+Все расчёты — в calc.py и alerts.py. Здесь только показ.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import streamlit as st
+
+import auth
+import config as C
+import data_sync
+import ui
+
+st.set_page_config(page_title="Пульт", page_icon=":material/monitoring:",
+                   layout="wide")
+
+# Вход проверяется до меню: пока пароля нет, ни одна страница не отрисуется.
+auth.require()
+
+# ── в облаке базы нет: забираем снимок с GitHub ──
+# Признак облака — отсутствие secrets.json: на своём компьютере он есть
+# всегда, в облаке секреты приходят через st.secrets.
+IN_CLOUD = not C.SECRETS.exists()
+
+if IN_CLOUD and data_sync.configured():
+    got = data_sync.pull()
+    if not got["ok"] and not C.DB_PATH.exists():
+        st.error("Данные не получены: " + got["reason"])
+        st.caption("Приложение работает, но цифр нет. Проверьте, что "
+                   "компьютер с базой включён и отправляет данные.")
+        st.stop()
+
+page = st.navigation(
+    [
+        st.Page("app_pages/home.py", title="Сводка",
+                icon=":material/dashboard:", default=True),
+        st.Page("app_pages/sales.py", title="Продажи",
+                icon=":material/trending_up:"),
+        st.Page("app_pages/stocks.py", title="Остатки",
+                icon=":material/inventory_2:"),
+        st.Page("app_pages/fabric.py", title="Заказ ткани",
+                icon=":material/content_cut:"),
+        st.Page("app_pages/forecast.py", title="Прогноз",
+                icon=":material/insights:"),
+        st.Page("app_pages/orders.py", title="Заказы",
+                icon=":material/local_shipping:"),
+        st.Page("app_pages/penalties.py", title="Штрафы",
+                icon=":material/gavel:"),
+        st.Page("app_pages/barcodes.py", title="Баркоды",
+                icon=":material/barcode_reader:"),
+        st.Page("app_pages/settings.py", title="Настройки",
+                icon=":material/settings:"),
+    ],
+    position="sidebar",
+)
+
+with st.sidebar:
+    # Время берём из базы, а не из часов: если данные не грузились сутки,
+    # так и напишем — иначе «Данные на сегодня» вводит в заблуждение.
+    _when = ui.load_data_time()
+    if _when:
+        st.caption(f"Данные от {ui.ago(_when)}")
+    else:
+        st.caption("Данные ещё не загружались")
+
+    if IN_CLOUD:
+        _sync = data_sync.status()
+        if _sync.get("updated"):
+            st.caption(f"Копия с компьютера: {ui.ago(_sync['updated'])}")
+        if not _sync.get("fresh"):
+            st.warning("Копия давняя — цифры могли устареть. "
+                       "Включите компьютер и отправьте данные.", icon=":material/schedule:")
+        st.caption("Цифры приходят с компьютера. Обновление — там же, "
+                   "чтобы не тратить лимиты площадок.")
+    else:
+        if st.button("Обновить данные", icon=":material/refresh:",
+                     width="stretch"):
+            ui.refresh_all()
+            st.rerun()
+        st.caption("Обновить из площадок — командами в терминале, "
+                   "чтобы беречь лимиты API.")
+
+    auth.logout_button()
+
+page.run()
