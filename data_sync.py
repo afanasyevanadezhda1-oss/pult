@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import gzip
 import io
+import json
 from datetime import datetime, timedelta
 
 import config as C
@@ -53,12 +54,49 @@ def _get_sha() -> str | None:
     return None
 
 
+SYNC_FILE = C.DATA_DIR / "sync.json"
+
+
+def _remember(when: str, source: str) -> None:
+    """Запомнить, когда данные реально обновлялись.
+
+    Отдельный файл, а не время базы: в облаке pull() только что записал
+    файл, и его время всегда «сейчас» — это врало бы.
+    """
+    try:
+        C.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        SYNC_FILE.write_text(
+            json.dumps({"updated": when, "source": source}), encoding="utf-8")
+    except OSError:
+        pass          # не запомнили — не страшно, покажем время базы
+
+
 def _age_minutes() -> float | None:
     """Сколько минут локальной базе. None — файла нет."""
     if not C.DB_PATH.exists():
         return None
     delta = datetime.now() - datetime.fromtimestamp(C.DB_PATH.stat().st_mtime)
     return delta.total_seconds() / 60
+
+
+def _commit_time() -> str | None:
+    """Когда файл изменён в GitHub — по-настоящему, а не по часам облака.
+
+    Contents API времени не отдаёт (проверено: ключа commit в ответе нет),
+    поэтому отдельный запрос к истории файла. Один запрос раз в 15 минут.
+    """
+    import requests
+
+    url = f"{API}/repos/{C.GITHUB_REPO}/commits"
+    try:
+        r = requests.get(url, headers=_headers(),
+                         params={"path": f"{C.DATA_FILE}.gz", "per_page": 1},
+                         timeout=TIMEOUT)
+        if r.status_code == 200:
+            return r.json()[0]["commit"]["committer"]["date"]
+    except (requests.RequestException, KeyError, IndexError, ValueError):
+        pass
+    return None
 
 
 def pull(force: bool = False) -> dict:
@@ -72,9 +110,7 @@ def pull(force: bool = False) -> dict:
 
     age = _age_minutes()
     if not force and age is not None and age < C.DATA_MAX_AGE_MIN:
-        return {"ok": True, "skipped": True,
-                "updated": datetime.fromtimestamp(
-                    C.DB_PATH.stat().st_mtime).isoformat()}
+        return {"ok": True, "skipped": True, "updated": _known_time()}
 
     import requests
 
@@ -113,10 +149,12 @@ def pull(force: bool = False) -> dict:
     tmp = C.DB_PATH.with_suffix(".incoming")
     tmp.write_bytes(data)
     tmp.replace(C.DB_PATH)          # замена целиком, без полузаписанных баз
-    return {"ok": True, "skipped": False,
-            "updated": datetime.fromtimestamp(
-                C.DB_PATH.stat().st_mtime).isoformat(),
-            "size": len(data)}
+
+    # Время берём из GitHub: оно говорит, когда данные были на компьютере,
+    # а не когда облако успело их скачать.
+    when = _commit_time() or datetime.now().isoformat()
+    _remember(when, "pull")
+    return {"ok": True, "skipped": False, "updated": when, "size": len(data)}
 
 
 def push(message: str = "") -> dict:
@@ -164,17 +202,47 @@ def push(message: str = "") -> dict:
         return {"ok": False, "reason": f"GitHub ответил {r.status_code}: "
                                        f"{r.text[:200]}"}
 
+    when = datetime.now().isoformat()
+    _remember(when, "push")
     return {"ok": True, "size_raw": len(raw), "size_packed": len(packed),
-            "ratio": round(len(packed) / len(raw), 2) if raw else 0}
+            "ratio": round(len(packed) / len(raw), 2) if raw else 0,
+            "updated": when}
+
+
+def _known_time() -> str | None:
+    """Когда данные обновлялись в последний раз — по памяти обмена."""
+    try:
+        return json.loads(SYNC_FILE.read_text(encoding="utf-8")).get("updated")
+    except (OSError, ValueError):
+        return None
 
 
 def status() -> dict:
-    """Что показать в боковой панели: когда данные и откуда."""
-    age = _age_minutes()
+    """Что показать в боковой панели: когда данные и откуда.
+
+    Время — из data/sync.json, а не с диска: на диске облака всегда «сейчас»,
+    потому что файл только что скачан.
+    """
+    when = _known_time()
+    if not when and C.DB_PATH.exists():
+        when = datetime.fromtimestamp(C.DB_PATH.stat().st_mtime).isoformat()
+
+    age = None
+    if when:
+        try:
+            # GitHub отдаёт время в UTC с «Z» (2026-12-14T08:38:28Z), а часы
+            # на компьютере — в местном поясе. Сравнивать можно только
+            # приведя оба к UTC, иначе TypeError: naive vs aware.
+            stamp = datetime.fromisoformat(str(when).replace("Z", "+00:00"))
+            if stamp.tzinfo is not None:
+                stamp = stamp.astimezone().replace(tzinfo=None)
+            age = (datetime.now() - stamp).total_seconds() / 60
+        except (ValueError, TypeError):
+            age = None
+
     return {
         "configured": configured(),
         "age_min": None if age is None else round(age, 1),
         "fresh": age is not None and age < C.DATA_MAX_AGE_MIN,
-        "updated": (datetime.fromtimestamp(C.DB_PATH.stat().st_mtime)
-                    .isoformat() if age is not None else None),
+        "updated": when,
     }

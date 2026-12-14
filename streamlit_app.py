@@ -33,13 +33,23 @@ auth.require()
 # всегда, в облаке секреты приходят через st.secrets.
 IN_CLOUD = not C.SECRETS.exists()
 
-if IN_CLOUD and data_sync.configured():
-    got = data_sync.pull()
-    if not got["ok"] and not C.DB_PATH.exists():
-        st.error("Данные не получены: " + got["reason"])
-        st.caption("Приложение работает, но цифр нет. Проверьте, что "
-                   "компьютер с базой включён и отправляет данные.")
-        st.stop()
+if IN_CLOUD and not C.DB_PATH.exists():
+    # sqlite3.connect() при отсутствии файла создаёт пустую базу, и каждая
+    # страница показала бы нули. Это хуже, чем признание: ноль здесь значит
+    # «ничего не загружено», а не «продаж не было». Поэтому останавливаемся.
+    if data_sync.configured():
+        got = data_sync.pull()
+        if got["ok"]:
+            st.rerun()
+        reason = got["reason"]
+    else:
+        reason = "обмен с компьютером не настроен"
+
+    st.error("Данные не получены: " + reason)
+    st.caption("Приложение работает, но цифр нет — и я их не выдумываю. "
+               "Проверьте, что компьютер с базой включён и отправляет "
+               "данные командой `py run.py push`.")
+    st.stop()
 
 page = st.navigation(
     [

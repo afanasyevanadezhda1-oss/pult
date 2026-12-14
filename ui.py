@@ -218,8 +218,12 @@ def ago(value: str | None) -> str:
     if not value:
         return "нет данных"
     try:
-        when = datetime.fromisoformat(str(value))
-    except ValueError:
+        # GitHub отдаёт время в UTC с «Z»: 2026-12-14T08:38:28Z. Без пересчёта
+        # в местный пояс показали бы 08:38 вместо 11:38.
+        when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if when.tzinfo is not None:
+            when = when.astimezone().replace(tzinfo=None)
+    except (ValueError, TypeError):
         return str(value)[:16]
     minutes = int((datetime.now() - when).total_seconds() // 60)
     if minutes < 1:
