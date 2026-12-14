@@ -27,6 +27,19 @@ API = "https://api.github.com"
 TIMEOUT = 30
 
 
+def _fingerprint() -> str:
+    """Первые и последние знаки ключа — по ним сверяют компьютер и облако.
+
+    Весь ключ не показываем: страница видна сотрудникам.
+    """
+    tok = C.GITHUB_TOKEN
+    if not tok:
+        return "нет"
+    if len(tok) < 12:
+        return f"слишком короткий ({len(tok)})"
+    return f"{tok[:7]}…{tok[-4:]}, {len(tok)} знаков"
+
+
 def missing() -> list[str]:
     """Каких настроек не хватает. Нужно, чтобы ошибка называла причину.
 
@@ -136,9 +149,13 @@ def pull(force: bool = False) -> dict:
     if r.status_code == 404:
         return {"ok": False, "reason": "в репозитории нет файла с базой"}
     if r.status_code in (401, 403):
+        # Код и первые знаки ключа — чтобы понять, где расхождение:
+        # компьютер и облако читают разные секреты. Сам ключ не печатаем.
         return {"ok": False,
-                "reason": "GitHub не пускает: проверьте токен и доступ "
-                          "к репозиторию"}
+                "reason": f"GitHub не пускает: проверьте токен и доступ "
+                          f"к репозиторию (код {r.status_code}, "
+                          f"ключ {_fingerprint()}, "
+                          f"репозиторий {C.GITHUB_REPO})"}
     if r.status_code != 200:
         return {"ok": False, "reason": f"GitHub ответил {r.status_code}"}
 
