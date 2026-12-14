@@ -41,15 +41,15 @@ wb_mp = qty("wb_wb")             # склады маркетплейса, FBW
 oz_own = qty("ozon_fbs")         # свои склады Ozon
 oz_mp = qty("ozon_fbo")          # склады Ozon, FBO
 
-with st.container(horizontal=True):
-    st.metric("Всего на WB", ui.num(wb_own + wb_mp), border=True)
-    st.metric("— свои склады", ui.num(wb_own), border=True)
-    st.metric("— склады WB", ui.num(wb_mp), border=True)
-    st.metric("Всего на Ozon", ui.num(oz_own + oz_mp), border=True)
-    st.metric("— свои склады", ui.num(oz_own), border=True)
-    st.metric("— склады Ozon", ui.num(oz_mp), border=True)
-    st.metric("Всего", ui.num(wb_own + wb_mp + oz_own + oz_mp), border=True)
-
+ui.metrics([
+    ("Всего на WB", ui.num(wb_own + wb_mp)),
+    ("— свои склады", ui.num(wb_own)),
+    ("— склады WB", ui.num(wb_mp)),
+    ("Всего на Ozon", ui.num(oz_own + oz_mp)),
+    ("— свои склады", ui.num(oz_own)),
+    ("— склады Ozon", ui.num(oz_mp)),
+    ("Всего", ui.num(wb_own + wb_mp + oz_own + oz_mp)),
+])
 missing = []
 if not wb_mp:
     missing.append("склады WB (FBW)")
@@ -96,14 +96,11 @@ with tab_a:
     df = pd.DataFrame(rows)
     counts = df["Статус"].value_counts()
 
-    with st.container(horizontal=True):
-        st.metric("Товара нет", ui.num(int(counts.get("товара нет", 0))),
-                  border=True)
-        st.metric("Заказывать срочно",
-                  ui.num(int(counts.get("заказывать срочно", 0))), border=True)
-        st.metric("Заказывать", ui.num(int(counts.get("заказывать", 0))),
-                  border=True)
-
+    ui.metrics([
+        ("Товара нет", ui.num(int(counts.get("товара нет", 0)))),
+        ("Заказывать срочно", ui.num(int(counts.get("заказывать срочно", 0)))),
+        ("Заказывать", ui.num(int(counts.get("заказывать", 0)))),
+    ])
     c1, c2 = st.columns([2, 1])
     with c1:
         search = st.text_input("Поиск по артикулу", placeholder="KM-F-001")

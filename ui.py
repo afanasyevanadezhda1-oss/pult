@@ -52,6 +52,24 @@ def dt(value: str | None) -> str:
         return str(value)[:16]
 
 
+def metrics(items: list) -> None:
+    """Карточки показателей, по четыре в ряд с переносом.
+
+    st.container(horizontal=True) не переносит карточки: то, что не влезло
+    по ширине, уходит за край. Раскладываем колонками.
+
+    items: [(заголовок, значение)] или [(заголовок, значение, пояснение)]
+    """
+    for start in range(0, len(items), 4):
+        chunk = items[start:start + 4]
+        for col, item in zip(st.columns(len(chunk)), chunk):
+            with col:
+                if len(item) > 2 and item[2]:
+                    st.metric(item[0], item[1], border=True, help=item[2])
+                else:
+                    st.metric(item[0], item[1], border=True)
+
+
 def no_data(message: str, command: str | None = None) -> None:
     """Данных нет — говорим об этом прямо, а не показываем ноль."""
     st.warning(message)

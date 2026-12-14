@@ -31,12 +31,12 @@ late = [x for x in items if x["overdue"]]
 soon = [x for x in items if 0 <= x["hours"] < C.ORDER_WARN_HOURS]
 today = [x for x in items if C.ORDER_WARN_HOURS <= x["hours"] < C.ORDER_Soon_HOURS]
 
-with st.container(horizontal=True):
-    st.metric("Неотправленных", ui.num(len(items)), border=True)
-    st.metric("Просрочено", ui.num(len(late)), border=True)
-    st.metric(f"Меньше {C.ORDER_WARN_HOURS} ч", ui.num(len(soon)), border=True)
-    st.metric(f"До конца дня", ui.num(len(today)), border=True)
-
+ui.metrics([
+    ("Неотправленных", ui.num(len(items))),
+    ("Просрочено", ui.num(len(late))),
+    (f"Меньше {C.ORDER_WARN_HOURS} ч", ui.num(len(soon))),
+    (f"До конца дня", ui.num(len(today))),
+])
 st.caption(f"Снимок {ui.dt(data['snapshot'])}. "
            f"Срок у Ozon — «отгрузка без просрочки». У WB API срок не отдаёт, "
            f"поэтому он считается как время заказа + {C.WB_SLA_HOURS} ч — "

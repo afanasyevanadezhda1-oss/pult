@@ -70,13 +70,11 @@ if not data["price_set"]:
 
 # ── итоги ──
 t = data["totals"]
-with st.container(horizontal=True):
-    st.metric("К пошиву", ui.num(t["items"]) + " шт", border=True)
-    st.metric("Нужно ткани", ui.num(t["meters"], 1) + " м", border=True)
-    st.metric("Сумма заказа",
-              ui.money(t["amount"]) if data["price_set"] else "цена не задана",
-              border=True)
-
+ui.metrics([
+    ("К пошиву", ui.num(t["items"]) + " шт"),
+    ("Нужно ткани", ui.num(t["meters"], 1) + " м"),
+    ("Сумма заказа", ui.money(t["amount"]) if data["price_set"] else "цена не задана"),
+])
 st.divider()
 st.subheader("По артикулам")
 

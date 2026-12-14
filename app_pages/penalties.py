@@ -20,11 +20,11 @@ if not pen["count"]:
         "py run.py penalties 30")
     st.stop()
 
-with st.container(horizontal=True):
-    st.metric("Удержаний", ui.num(pen["count"]), border=True)
-    st.metric("Сумма удержаний", ui.money(pen["amount"]), border=True)
-    st.metric("К удержанию", ui.money(pen["due"]), border=True)
-
+ui.metrics([
+    ("Удержаний", ui.num(pen["count"])),
+    ("Сумма удержаний", ui.money(pen["amount"])),
+    ("К удержанию", ui.money(pen["due"])),
+])
 st.caption("К удержанию = сумма удержания минус сторно. "
            "Источники: занижение габаритов, подмены и неверные вложения, "
            "отсутствие маркировки.")

@@ -80,9 +80,7 @@ for name in present:
     head, body = gsheets.as_table(sheets[name])
     counts[name] = len(body)
 
-with st.container(horizontal=True):
-    for name in present:
-        st.metric(name, ui.num(counts[name]), border=True)
+ui.metrics([(name, ui.num(counts[name])) for name in present])
 
 tabs = st.tabs(present)
 
