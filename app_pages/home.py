@@ -16,35 +16,20 @@ if not sales:
                "py run.py wb 2025-12 2026-11\npy run.py ozon 2025-12 2026-11")
     st.stop()
 
-last = full[-1] if full else None
-qty = revenue = 0
-for a, mm in sales.items():
-    d = mm.get(last) if last else None
-    if d:
-        qty += d["wb"] + d["oz"]
-        revenue += d["sum"]
-
 orders = ui.load_orders()
 late = [x for x in orders["items"] if x["overdue"]]
 pen = ui.load_penalties(30)
 alerts = ui.load_alerts()
-critical = [a for a in alerts if a["level"] == "критично"]
 
-with st.container(horizontal=True):
-    st.metric(
-        "Продажи за месяц",
-        ui.num(qty) + " шт" if last else "нет данных",
-        border=True,
-        help=f"Последний полный месяц: {last}" if last else "Нет полных месяцев",
-    )
-    st.metric("Выручка за месяц", ui.money(revenue) if last else "нет данных",
-              border=True)
-    st.metric("Просрочено заказов",
-              ui.num(len(late)) if orders["snapshot"] else "не загружены",
-              border=True)
-    st.metric("Удержания за 30 дней",
-              ui.money(pen["due"]) if pen["count"] else "нет данных",
-              border=True)
+_cards = [
+    ("Просрочено заказов",
+     ui.num(len(late)) if orders["snapshot"] else "не загружены"),
+    ("Удержания за 30 дней",
+     ui.money(pen["due"]) if pen["count"] else "нет данных"),
+]
+for _col, (_title, _value) in zip(st.columns(len(_cards)), _cards):
+    with _col:
+        st.metric(_title, _value, border=True)
 
 st.divider()
 
