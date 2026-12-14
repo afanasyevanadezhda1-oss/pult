@@ -13,3 +13,6 @@ _st.log
 _stocks.log
 *.log
 .venv/
+
+# Готовые облачные секреты — содержат пароль и токен
+cloud_secrets.toml
