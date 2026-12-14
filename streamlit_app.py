@@ -43,7 +43,9 @@ if IN_CLOUD and not C.DB_PATH.exists():
             st.rerun()
         reason = got["reason"]
     else:
-        lack = data_sync.missing()
+        # getattr на случай, что в облаке застрял старый data_sync без этой
+        # функции: падать красным экраном хуже, чем общее «не настроен».
+        lack = getattr(data_sync, 'missing', lambda: [])()
         reason = ("в настройках облака нет: " + ", ".join(lack)
                   if lack else "обмен с компьютером не настроен")
 
