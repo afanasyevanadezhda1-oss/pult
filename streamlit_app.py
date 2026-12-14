@@ -43,7 +43,9 @@ if IN_CLOUD and not C.DB_PATH.exists():
             st.rerun()
         reason = got["reason"]
     else:
-        reason = "обмен с компьютером не настроен"
+        lack = data_sync.missing()
+        reason = ("в настройках облака нет: " + ", ".join(lack)
+                  if lack else "обмен с компьютером не настроен")
 
     st.error("Данные не получены: " + reason)
     st.caption("Приложение работает, но цифр нет — и я их не выдумываю. "

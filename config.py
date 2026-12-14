@@ -31,7 +31,11 @@ def _cloud_secrets() -> dict:
         import streamlit as st
 
         return dict(st.secrets)
-    except Exception:
+    except Exception as e:
+        # Раньше здесь молча возвращался пустой словарь, и приложение
+        # выглядело так, будто ключей не вписали. Часто причина другая:
+        # опечатка в TOML — тогда st.secrets падает целиком.
+        print(f'[config] облачные секреты не прочитаны: {type(e).__name__}: {e}')
         return {}
 
 

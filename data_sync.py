@@ -27,9 +27,23 @@ API = "https://api.github.com"
 TIMEOUT = 30
 
 
+def missing() -> list[str]:
+    """Каких настроек не хватает. Нужно, чтобы ошибка называла причину.
+
+    Имена — как в secrets.json и в облачных секретах: владелец видит, что
+    именно дописать, а не общее «не настроено».
+    """
+    out = []
+    if not C.GITHUB_TOKEN:
+        out.append("github_token")
+    if not C.GITHUB_REPO:
+        out.append("github_repo")
+    return out
+
+
 def configured() -> bool:
     """Обмен настроен? Без токена и репозитория работаем локально."""
-    return bool(C.GITHUB_TOKEN and C.GITHUB_REPO)
+    return not missing()
 
 
 def _headers() -> dict:

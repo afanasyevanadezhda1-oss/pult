@@ -21,7 +21,10 @@
 Нужны два, не один: в один лежит код, в другой — данные. Если смешать,
 данные попадут в историю коммитов кода.
 
-1. Откройте [github.com/new](https://github.com/new)
+1. Откройте в браузере:
+
+       https://github.com/new
+
 2. Репозиторий **`pult`** — Visibility выберите **Private**.
    Галочки «Add a README» не ставьте — у нас свой README.
 3. Нажмите **Create repository**
@@ -34,7 +37,10 @@
 Токен — это ключ, которым программа забирает код и данные. Как пароль,
 но для GitHub.
 
-1. Откройте [github.com/settings/tokens](https://github.com/settings/tokens)
+1. Откройте в браузере:
+
+       https://github.com/settings/tokens
+
 2. **Generate new token** → **Generate new token (classic)**
 3. Заполните:
    - Note: `pult`
@@ -61,7 +67,7 @@
   "gsheet_token": "...",
   "app_password": "придумайте-свой-пароль",
   "github_token": "токен из шага 2",
-  "github_repo": "ваш-логин/pult-data"
+  "github_repo": "afanasyevanadezhda1-oss/pult-data"
 }
 ```
 
@@ -84,7 +90,7 @@ git init
 git add .
 git commit -m "Пульт"
 git branch -M main
-git remote add origin https://github.com/ваш-логин/pult.git
+git remote add origin https://github.com/afanasyevanadezhda1-oss/pult.git
 git push -u origin main
 ```
 
@@ -95,16 +101,21 @@ git push -u origin main
 
 ## Шаг 5. Опубликовать
 
-1. Откройте [share.streamlit.io](https://share.streamlit.io)
-2. **Log in with GitHub** → разрешите доступ
-3. **Create app** → выберите вариант развёртывания из GitHub
+Адрес (введите в строку браузера, ссылки в этом файле редактор не
+показывает как кнопки):
+
+    https://share.streamlit.io
+
+1. Откройте адрес выше.
+2. **Log in with GitHub** → разрешите доступ.
+3. **Create app** → выберите развёртывание из GitHub.
 4. **Если репозитория `pult` нет в списке** — это нормально: Cloud по
    умолчанию видит только публичные. Нажмите ссылку вида
    **«Grant access»** / **«Configure GitHub access»**, откроется GitHub,
    выберите **Only select repositories** → `pult` → **Install**.
    Вернитесь на Streamlit — репозиторий появится в списке.
 5. Заполните:
-   - Repository: `ваш-логин/pult`
+   - Repository: `afanasyevanadezhda1-oss/pult`
    - Branch: `main`
    - Main file path: `streamlit_app.py`
 6. **Deploy**
@@ -126,7 +137,7 @@ git push -u origin main
 ```toml
 app_password = "ваш-пароль"
 github_token = "токен-из-шага-2"
-github_repo  = "ваш-логин/pult-data"
+github_repo  = "afanasyevanadezhda1-oss/pult-data"
 wb_token     = "токен-WB"
 ozon_client  = "id-Ozon"
 ozon_key     = "ключ-Ozon"
