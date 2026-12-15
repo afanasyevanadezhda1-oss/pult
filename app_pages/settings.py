@@ -30,10 +30,11 @@ st.caption("Токены читаются из secrets.json рядом с про
 
 secrets_path = Path(C.SECRETS)
 if not secrets_path.exists():
-    st.error("Файл secrets.json не найден — загрузка с площадок работать не будет.")
-    st.code(json.dumps({"wb_token": "...", "ozon_client": "...",
-                        "ozon_key": "...", "ms_token": "..."},
-                       ensure_ascii=False, indent=2), language="json")
+    # В облаке файла secrets.json нет и быть не должно: площадки туда не
+    # ходят, цифры приходят с компьютера. Раньше здесь висела красная
+    # ошибка «загрузка работать не будет» — она пугала зря.
+    st.info("Это облачная копия. Токены площадок здесь не нужны: цифры "
+            "приходят с компьютера, где идёт загрузка.")
 else:
     try:
         keys = set(json.loads(secrets_path.read_text(encoding="utf-8")).keys())
