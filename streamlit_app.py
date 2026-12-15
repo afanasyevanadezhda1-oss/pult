@@ -64,31 +64,44 @@ if IN_CLOUD and not C.DB_PATH.exists():
                    "данные командой `py run.py push`.")
     st.stop()
 
-page = st.navigation(
-    [
-        st.Page("app_pages/home.py", title="Сводка",
-                icon=":material/dashboard:", default=True),
-        st.Page("app_pages/sales.py", title="Продажи",
-                icon=":material/trending_up:"),
-        st.Page("app_pages/stocks.py", title="Остатки",
-                icon=":material/inventory_2:"),
-        st.Page("app_pages/fabric.py", title="Заказ ткани",
-                icon=":material/content_cut:"),
-        st.Page("app_pages/forecast.py", title="Прогноз",
-                icon=":material/insights:"),
-        st.Page("app_pages/orders.py", title="Заказы",
-                icon=":material/local_shipping:"),
-        st.Page("app_pages/penalties.py", title="Штрафы",
-                icon=":material/gavel:"),
-        st.Page("app_pages/barcodes.py", title="Баркоды",
-                icon=":material/barcode_reader:"),
-        st.Page("app_pages/settings.py", title="Настройки",
-                icon=":material/settings:"),
-    ],
-    position="sidebar",
-)
+# Разделы меню. Основные — всегда на виду, дополнительные — в свёрнутом
+# блоке «Дополнительно»: они нужны реже.
+MAIN_PAGES = [
+    st.Page("app_pages/home.py", title="Сводка",
+            icon=":material/dashboard:", default=True),
+    st.Page("app_pages/sales.py", title="Продажи",
+            icon=":material/trending_up:"),
+    st.Page("app_pages/stocks.py", title="Остатки",
+            icon=":material/inventory_2:"),
+    st.Page("app_pages/orders.py", title="Заказы",
+            icon=":material/local_shipping:"),
+    st.Page("app_pages/penalties.py", title="Штрафы",
+            icon=":material/gavel:"),
+    st.Page("app_pages/barcodes.py", title="Баркоды",
+            icon=":material/barcode_reader:"),
+    st.Page("app_pages/settings.py", title="Настройки",
+            icon=":material/settings:"),
+]
+EXTRA_PAGES = [
+    st.Page("app_pages/fabric.py", title="Заказ ткани",
+            icon=":material/content_cut:"),
+    st.Page("app_pages/forecast.py", title="Прогноз",
+            icon=":material/insights:"),
+]
+
+# position="hidden": встроенное меню не рисуем, ссылки ставим сами в боковой
+# панели. Только так часть пунктов можно убрать в сворачиваемый блок:
+# штатный заголовок секции st.navigation в боковой панели не сворачивается.
+page = st.navigation(MAIN_PAGES + EXTRA_PAGES, position="hidden")
 
 with st.sidebar:
+    for _p in MAIN_PAGES:
+        st.page_link(_p, label=_p.title, icon=_p.icon)
+    # На странице из дополнительных блок раскрыт — видно, где находишься.
+    with st.expander("Дополнительно", expanded=page in EXTRA_PAGES):
+        for _p in EXTRA_PAGES:
+            st.page_link(_p, label=_p.title, icon=_p.icon)
+
     # Время берём из базы, а не из часов: если данные не грузились сутки,
     # так и напишем — иначе «Данные на сегодня» вводит в заблуждение.
     _when = ui.load_data_time()
