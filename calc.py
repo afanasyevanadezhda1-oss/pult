@@ -409,6 +409,20 @@ def size_of_offer(offer_id: str) -> tuple[str, str]:
     return (head, tail) if tail.isdigit() else (off, "")
 
 
+def ozon_article(article: str, size: str) -> str:
+    """Артикул Ozon из артикула и размера: («KM-F-001-Blue», «44») →
+    «KM-F-001-Blue_44».
+
+    У Ozon размер зашит в артикул через подчёркивание (обратное к
+    size_of_offer). Без размера артикул остаётся как есть.
+    """
+    art = str(article or "").strip()
+    sz = str(size or "").strip()
+    if not sz or sz == "—":
+        return art
+    return f"{art}_{sz}"
+
+
 def sales_by_size(conn) -> dict:
     """Артикул → размер → {"ozon": шт, "wb": шт} + метка периода.
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
+import calc
 import config as C
 import db
 import ui
@@ -157,7 +158,9 @@ with tab_s:
             for s, n in per.items():
                 if only_sizes and n <= 0:
                     continue
-                rows.append({"Артикул": a, "Размер": s, "Остаток, шт": n})
+                rows.append({"Артикул": a, "Размер": s,
+                             "Артикул Ozon": calc.ozon_article(a, s),
+                             "Остаток, шт": n})
 
         if not rows:
             st.info("По запросу ничего не найдено.")

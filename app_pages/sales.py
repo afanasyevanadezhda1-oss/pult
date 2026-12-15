@@ -98,6 +98,7 @@ else:
             continue
         for s, d in per.items():
             rows.append({"Артикул": a, "Размер": s,
+                         "Артикул Ozon": calc.ozon_article(a, s),
                          "Ozon, шт": d["ozon"], "WB, шт": d["wb"],
                          "Всего, шт": d["ozon"] + d["wb"]})
 
@@ -114,6 +115,8 @@ else:
         except (TypeError, ValueError):
             return (1, 0.0)
 
+    df = df[["Артикул", "Размер", "Артикул Ozon",
+             "Ozon, шт", "WB, шт", "Всего, шт"]]
     df = df.assign(_k=df["Размер"].map(sort_key)).sort_values(
         ["Артикул", "_k", "Всего, шт"], ascending=[True, True, False]
     ).drop(columns="_k")
@@ -134,6 +137,9 @@ else:
                  alt="Продажи по артикулам и размерам",
                  column_config={
                      "Размер": st.column_config.TextColumn("Размер"),
+                     "Артикул Ozon": st.column_config.TextColumn(
+                         "Артикул Ozon", help="Артикул с размером через "
+                         "подчёркивание — как в карточке Ozon"),
                  })
 
     note = []
