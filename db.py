@@ -139,6 +139,38 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS ix_orders_snap ON orders(snapshot);
 CREATE INDEX IF NOT EXISTS ix_orders_article ON orders(article);
 
+-- Все заказы (WB и Ozon) за период — снимок на момент выгрузки, без
+-- фильтрации по статусу: здесь и отправленные, и отменённые, и брак.
+-- Отличие от orders: там только то, что ещё «висит» на сборке, со сроком отгрузки.
+CREATE TABLE IF NOT EXISTS orders_all (
+    marketplace TEXT NOT NULL,        -- Wildberries | Ozon
+    order_id    TEXT NOT NULL,        -- ключ строки: у WB номер сборочного задания,
+                                      -- у Ozon posting_number (с суффиксом товара,
+                                      -- если в отправлении несколько позиций)
+    order_num   TEXT,                 -- номер заказа (srid / order_number)
+    article     TEXT,
+    wb_article  TEXT,                 -- артикул WB (nmId) / sku Ozon
+    barcode     TEXT,
+    status      TEXT,
+    warehouse   TEXT,                 -- склад продавца (откуда собираем)
+    city        TEXT,                 -- город склада
+    ship_point  TEXT,                 -- пункт отгрузки
+    diff_city   TEXT,                 -- города склада и пункта разные
+    sticker     TEXT,
+    supply      TEXT,                 -- номер поставки
+    task_id     TEXT,                 -- номер сборочного задания (как показываем)
+    created_at  TEXT,                 -- дата заказа, ISO (время московское)
+    qty         INTEGER DEFAULT 1,
+    wb_penalty  REAL DEFAULT 0,       -- штраф WB по этому заказу, ₽
+    penalty_reason TEXT,
+    ozon_penalty REAL DEFAULT 0,      -- штраф Ozon по этому заказу, ₽
+    snapshot    TEXT NOT NULL,        -- дата выгрузки
+    PRIMARY KEY (marketplace, order_id, snapshot)
+);
+CREATE INDEX IF NOT EXISTS ix_oall_snap ON orders_all(snapshot);
+CREATE INDEX IF NOT EXISTS ix_oall_article ON orders_all(article);
+CREATE INDEX IF NOT EXISTS ix_oall_created ON orders_all(created_at);
+
 -- Журнал загрузок: что и когда получено
 CREATE TABLE IF NOT EXISTS load_log (
     source  TEXT NOT NULL,
@@ -274,6 +306,28 @@ def replace_orders(conn, snapshot: str, rows) -> int:
         "INSERT OR REPLACE INTO orders(marketplace,order_id,srid,status,"
         "status_ru,warehouse,article,qty,barcode,supply,created_at,"
         "deadline_at,deadline_src,snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        [tuple(r) + (snapshot,) for r in rows])
+    conn.commit()
+    return len(rows)
+
+
+def replace_orders_all(conn, snapshot: str, rows) -> int:
+    """Все заказы одним снимком.
+
+    rows: (marketplace, order_id, order_num, article, wb_article, barcode,
+           status, warehouse, city, ship_point, diff_city, sticker, supply,
+           task_id, created_at, qty, wb_penalty, penalty_reason, ozon_penalty).
+
+    Храним только последний снимок: таблица большая (~12 тыс. строк), а
+    история статусов отдельной ценности не имеет — база не должна расти
+    на несколько мегабайт каждый день.
+    """
+    conn.execute("DELETE FROM orders_all WHERE snapshot <> ?", (snapshot,))
+    conn.executemany(
+        "INSERT OR REPLACE INTO orders_all(marketplace,order_id,order_num,"
+        "article,wb_article,barcode,status,warehouse,city,ship_point,diff_city,"
+        "sticker,supply,task_id,created_at,qty,wb_penalty,penalty_reason,"
+        "ozon_penalty,snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [tuple(r) + (snapshot,) for r in rows])
     conn.commit()
     return len(rows)

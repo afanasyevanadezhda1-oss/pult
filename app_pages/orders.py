@@ -7,7 +7,7 @@ import streamlit as st
 import config as C
 import ui
 
-st.title("Заказы")
+st.title("Неотправленные заказы")
 
 data = ui.load_orders()
 items = data["items"]

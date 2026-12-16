@@ -231,6 +231,21 @@ def load_orders() -> dict:
     return _read(inner)
 
 
+@st.cache_data(ttl="30s", show_spinner=False)
+def load_orders_all() -> dict:
+    """Снимок всех заказов (orders_all): последняя выгрузка за период."""
+    def inner(conn):
+        snap = db.latest(conn, "orders_all")
+        if not snap:
+            return {"snapshot": None, "items": []}
+        rows = conn.execute(
+            "SELECT * FROM orders_all WHERE snapshot=? "
+            "ORDER BY created_at DESC", (snap,)).fetchall()
+        return {"snapshot": snap, "items": [dict(r) for r in rows]}
+    return _read(inner)
+
+
+
 def ago(value: str | None) -> str:
     """«14.12.2026 10:30 (4 ч назад)» — чтобы возраст данных был виден сразу."""
     if not value:

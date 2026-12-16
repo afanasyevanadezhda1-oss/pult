@@ -10,6 +10,8 @@
   python run.py fabric [--price=450 --mpi=2.5 --waste=10 --stock=4 --lead=8]
                                   -- заказ ткани, параметры хранятся в базе
   python run.py report                 -- собрать Excel-отчёт
+  python run.py orders-all [N]         -- все заказы WB+Ozon за N дней (90)
+  python run.py all                    -- обновить ВСЁ и отправить в облако
 """
 from __future__ import annotations
 
@@ -71,6 +73,15 @@ def main(argv):
             if a.isdigit():
                 days = int(a)
         so.fetch(conn, days, refresh)
+    elif what == "orders-all":
+        import sources.orders_all as oa
+        days = 90
+        for a in rest:
+            if a.isdigit():
+                days = int(a)
+        oa.fetch(conn, days, refresh)
+    elif what == "all":
+        _update_all(conn, refresh)
     elif what == "overdue":
         import sources.orders as so
         snap = db.latest(conn, "orders")
@@ -95,6 +106,8 @@ def main(argv):
   python run.py ms                остатки МойСклада
   python run.py penalties [N]     штрафы WB за N дней
   python run.py orders [N]        неотправленные заказы за N дней
+  python run.py orders-all [N]   все заказы WB+Ozon за N дней
+  python run.py all              обновить всё и отправить в облако
   python run.py overdue           список просроченных заказов
   python run.py report            Excel-отчёт
   python run.py check             состояние базы
@@ -177,6 +190,61 @@ def main(argv):
     _check(conn)
 
 
+def _update_all(conn, refresh: bool) -> None:
+    """Обновить всё и отправить данные в облако.
+
+    Каждый источник сам бережёт квоты площадок: месячные отчёты и дневные
+    снимки в тот же день не перезапрашиваются (ключ загрузки), штрафы WB —
+    не чаще раза в сутки, фин-детализация WB кэшируется по месяцам.
+    Флаг --refresh заставляет перечитать принудительно.
+    """
+    from datetime import date, timedelta
+
+    import sources.ozon as oz
+    import sources.orders as so
+    import sources.orders_all as oa
+    import sources.wb as wb
+    import sources.wb_penalties as wp
+
+    today = date.today()
+    m0 = today.replace(day=1)                       # текущий месяц
+    prev = (m0 - timedelta(days=1)).replace(day=1)  # предыдущий
+
+    def step(name, fn):
+        try:
+            fn()
+        except SystemExit as e:
+            print(f"  [{name}] пропущено: {e}")
+        except Exception as e:
+            print(f"  [{name}] ОШИБКА: {type(e).__name__}: {e}")
+
+    print("\n=== ПРОДАЖИ ===")
+    step("WB продажи", lambda: wb.load_sales(
+        conn, prev.strftime("%Y-%m"), m0.strftime("%Y-%m"), refresh))
+    step("WB возвраты и размеры", lambda: wb.load_returns_sizes(conn, refresh))
+    step("Ozon продажи", lambda: oz.load(
+        conn, prev.strftime("%Y-%m"), m0.strftime("%Y-%m"), refresh))
+
+    print("\n=== ОСТАТКИ ===")
+    step("WB остатки", lambda: wb.load_stocks(conn, refresh))
+    step("WB свои склады", lambda: wb.load_stocks_fbs(conn, refresh))
+    step("Ozon остатки", lambda: oz.load_stocks(conn, refresh))
+
+    print("\n=== ШТРАФЫ И ЗАКАЗЫ ===")
+    step("Штрафы WB", lambda: wp.fetch(conn, 30, refresh))
+    step("Неотправленные заказы", lambda: so.fetch(conn, 30, refresh))
+    step("Все заказы", lambda: oa.fetch(conn, 90, refresh))
+
+    print("\n=== ОТПРАВКА В ОБЛАКО ===")
+    import data_sync
+    r = data_sync.push("обновлено: py run.py all")
+    if not r["ok"]:
+        print(f"  НЕ ОТПРАВЛЕНО: {r['reason']}")
+        print("  проверь github_token и github_repo в secrets.json")
+    else:
+        print(f"  отправлено: {r['size_packed'] / 1024:.0f} КБ")
+
+
 def _check(conn):
     """Что есть в базе — короткая сводка состояния."""
     print("\n— состояние базы —")
@@ -197,6 +265,9 @@ def _check(conn):
                    "MIN(day) m1, MAX(day) m2 FROM penalties"),
         ("Заказы", "SELECT COUNT(*) n, COUNT(DISTINCT article) a, "
                    "MAX(snapshot) m1, NULL m2 FROM orders"),
+        ("Заказы (все)", "SELECT COUNT(*) n, COUNT(DISTINCT article) a, "
+                   "MAX(snapshot) m1, NULL m2 FROM orders_all "
+                   "WHERE snapshot=(SELECT MAX(snapshot) FROM orders_all)"),
     ):
         r = conn.execute(sql).fetchone()
         rng = (f"{r['m1']}...{r['m2']}" if r["m1"] and r["m2"]
